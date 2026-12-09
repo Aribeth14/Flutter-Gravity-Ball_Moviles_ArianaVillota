@@ -1,0 +1,17 @@
+name: flutter_gravity_ball
+description: Juego didactico de inclinacion y sensores.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+  sensors_plus: ^6.1.2
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true

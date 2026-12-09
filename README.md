@@ -18,6 +18,10 @@ La aplicación está desarrollada en Flutter y Dart.
 
 ## Instalación y ejecución
 
+[Descargar la APK de Gravity Ball para Android](https://github.com/Aribeth14/Flutter-Gravity-Ball_Moviles_ArianaVillota/raw/refs/heads/main/descargas/gravity-ball.apk)
+
+Para ejecutar el proyecto desde el código:
+
 1. Instala Flutter 3.47 o posterior y el SDK de Android.
 2. Clona el repositorio y entra en la carpeta del proyecto.
 
@@ -32,4 +36,10 @@ La aplicación está desarrollada en Flutter y Dart.
 
 ## Capturas de pantalla de la aplicación
 
-Pendientes de agregar.
+| Instalación en Android | Pantalla de bienvenida |
+| --- | --- |
+| <img src="docs/capturas/instalacion.jpg" alt="Ícono de Gravity Ball instalado en Android" width="220"> | <img src="docs/capturas/bienvenida.jpg" alt="Pantalla de bienvenida con el botón Empezar" width="220"> |
+
+| Nivel Fácil | Nivel Difícil |
+| --- | --- |
+| <img src="docs/capturas/nivel-facil.jpg" alt="Partida en nivel Fácil con el escudo activo" width="220"> | <img src="docs/capturas/nivel-dificil.jpg" alt="Partida en nivel Difícil con pinchos y el escudo activo" width="220"> |

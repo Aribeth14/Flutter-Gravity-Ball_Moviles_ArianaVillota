@@ -337,6 +337,15 @@ class _GamePageState extends State<GamePage>
                       'Pasa por los huecos y esquiva los pinchos. Recoge un escudo azul para protegerte durante 10 segundos.',
                       textAlign: TextAlign.center,
                     ),
+                  if (!game.finished) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      game.difficulty.description,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: violet, fontWeight: FontWeight.w700),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   FilledButton.icon(
                     onPressed: start,
@@ -531,7 +540,7 @@ class GamePainter extends CustomPainter {
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
+        ..strokeWidth = 2.3
         ..color = const Color(0xffff9470),
     );
   }
@@ -612,7 +621,7 @@ class GamePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     paintSpace(canvas, size);
-    final streak = Paint()..strokeWidth = 1;
+    final streak = Paint()..strokeWidth = 1.6;
     for (var lane = 1; lane < 9; lane++) {
       final x = size.width * lane / 9;
       final color = lane < 5 ? cyan : violet;
@@ -622,11 +631,11 @@ class GamePainter extends CustomPainter {
         canvas.drawLine(
           Offset(x, y),
           Offset(x, y + 10 + lane % 4 * 6),
-          streak..color = color.withValues(alpha: .25),
+          streak..color = color.withValues(alpha: .33),
         );
       }
     }
-    for (final (x, color) in [(1.0, cyan), (size.width - 1, violet)]) {
+    for (final (x, color) in [(2.0, cyan), (size.width - 2, violet)]) {
       final top = Offset(x, 0);
       final bottom = Offset(x, size.height);
       canvas.drawLine(
@@ -634,7 +643,7 @@ class GamePainter extends CustomPainter {
         bottom,
         Paint()
           ..color = color.withValues(alpha: .83)
-          ..strokeWidth = 6
+          ..strokeWidth = 10
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
       );
       canvas.drawLine(
@@ -642,7 +651,7 @@ class GamePainter extends CustomPainter {
           bottom,
           Paint()
             ..color = color
-            ..strokeWidth = 2);
+            ..strokeWidth = 4);
     }
     for (final row in game.rows) {
       final y = game.rowY(row);
@@ -666,7 +675,7 @@ class GamePainter extends CustomPainter {
             Paint()
               ..style = PaintingStyle.stroke
               ..color = color
-              ..strokeWidth = 1.3,
+              ..strokeWidth = 2.4,
           );
         }
       }

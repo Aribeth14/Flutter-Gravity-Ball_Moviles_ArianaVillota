@@ -2,15 +2,38 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 enum Difficulty {
-  easy('Fácil', 105, 106),
-  medium('Medio', 125, 96),
-  hard('Difícil', 145, 86);
+  easy('Fácil', 'Filas separadas y huecos amplios', 100, 126, 200, [
+    ObstacleKind.platform,
+    ObstacleKind.movingBar,
+    ObstacleKind.platform,
+    ObstacleKind.spikes,
+    ObstacleKind.platform,
+    ObstacleKind.rotor,
+  ]),
+  medium('Medio', 'Más velocidad y obstáculos más cercanos', 125, 105, 164, [
+    ObstacleKind.platform,
+    ObstacleKind.spikes,
+    ObstacleKind.movingBar,
+    ObstacleKind.rotor,
+  ]),
+  hard('Difícil', 'Filas muy juntas y más pinchos', 155, 86, 126, [
+    ObstacleKind.spikes,
+    ObstacleKind.movingBar,
+    ObstacleKind.spikes,
+    ObstacleKind.rotor,
+    ObstacleKind.platform,
+    ObstacleKind.spikes,
+  ]);
 
-  const Difficulty(this.label, this.initialSpeed, this.initialGap);
+  const Difficulty(this.label, this.description, this.initialSpeed,
+      this.initialGap, this.rowSpacing, this.pattern);
 
   final String label;
+  final String description;
   final double initialSpeed;
   final double initialGap;
+  final double rowSpacing;
+  final List<ObstacleKind> pattern;
 }
 
 enum ObstacleKind { platform, spikes, movingBar, rotor }
@@ -39,8 +62,8 @@ class ObstacleRow {
     final x = center(time, width);
     final left = x - gapWidth / 2;
     final right = x + gapWidth / 2;
-    if (left > 0) yield Rect.fromLTRB(0, y - 9, left, y + 9);
-    if (right < width) yield Rect.fromLTRB(right, y - 9, width, y + 9);
+    if (left > 0) yield Rect.fromLTRB(0, y - 12, left, y + 12);
+    if (right < width) yield Rect.fromLTRB(right, y - 12, width, y + 12);
   }
 
   Iterable<Rect> rotors(double y, double width) sync* {
@@ -66,9 +89,8 @@ class ObstacleRow {
 /// Motor independiente del sensor y de la interfaz.
 class GravityGame {
   static const shieldDuration = 10.0;
-  static const rowSpacing = 164.0;
   static const maxHorizontalSpeed = 450.0;
-  static const minGap = 62.0;
+  static const minGap = 70.0;
 
   GravityGame({Random? random}) : random = random ?? Random();
 
@@ -95,7 +117,7 @@ class GravityGame {
       min(255, difficulty.initialSpeed + 9 * difficultyStage);
   double get shieldRemaining => _shieldRemaining;
   bool get shieldActive => shieldRemaining > 0;
-  double get radius => 14;
+  double get radius => 17;
   double get targetRadius => 12;
   double get anchor => size.height / 3;
   double get scrollOffset => _depth;
@@ -121,19 +143,20 @@ class GravityGame {
   double rowY(ObstacleRow row) => row.depth - _depth;
 
   void _fillRows() {
-    while (_nextRow - _depth <= size.height + rowSpacing) {
+    while (_nextRow - _depth <= size.height + difficulty.rowSpacing * 2) {
       final gap = min(
           size.width, max(minGap, difficulty.initialGap - 3 * difficultyStage));
       final halfGap = gap / 2;
-      final shift = min(size.width * .24, 92.0);
+      final shift = min(size.width * .24, difficulty.rowSpacing * .46);
       final left = max(halfGap, _lastGap - shift);
       final right = min(size.width - halfGap, _lastGap + shift);
       final center = left + random.nextDouble() * (right - left);
-      final kind = ObstacleKind.values[_rowIndex % ObstacleKind.values.length];
+      final pattern = difficulty.pattern;
+      final kind = pattern[_rowIndex % pattern.length];
       _rowIndex++;
       rows.add(ObstacleRow(_nextRow, center, gap, kind, _rowIndex));
       _lastGap = center;
-      _nextRow += rowSpacing;
+      _nextRow += difficulty.rowSpacing;
     }
   }
 

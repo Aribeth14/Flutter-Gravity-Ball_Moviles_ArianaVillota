@@ -12,6 +12,20 @@ void main() {
     return game;
   }
 
+  test('cada nivel acerca las filas y Difícil arranca con pinchos', () {
+    final easy = start();
+    final medium = start(difficulty: Difficulty.medium);
+    final hard = start(difficulty: Difficulty.hard);
+
+    double spacing(GravityGame game) => game.rows[1].depth - game.rows[0].depth;
+
+    expect(spacing(medium), lessThan(spacing(easy)));
+    expect(spacing(hard), lessThan(spacing(medium)));
+    expect(hard.rows.first.gapWidth, lessThan(easy.rows.first.gapWidth));
+    expect(hard.rows.first.kind, ObstacleKind.spikes);
+    expect(easy.rows.first.kind, ObstacleKind.platform);
+  });
+
   test('cae sin entrada e ignora el eje vertical del acelerómetro', () {
     final game = start();
     final original = game.ball;
@@ -38,7 +52,7 @@ void main() {
           game.rows.firstWhere((row) => game.rowY(row) > game.anchor - 36);
       final x = next.center(game.time, game.size.width);
       expect(game.step(Offset.zero, .016, dragX: x), isNot(-1));
-      expect(game.rows.length, lessThan(7));
+      expect(game.rows.length, lessThan(8));
     }
     expect(game.fallSpeed, greaterThan(initialSpeed));
     expect(game.rows.last.gapWidth, lessThan(initialGap));

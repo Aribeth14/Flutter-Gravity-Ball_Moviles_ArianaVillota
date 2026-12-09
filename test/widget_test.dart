@@ -18,9 +18,17 @@ void main() {
 
   testWidgets('Gravity app starts with a playable menu',
       (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(const GravityApp());
 
+    expect(find.text('Bienvenido a Gravity Ball'), findsOneWidget);
+    expect(find.text('Jugar'), findsNothing);
+    await tester.tap(find.text('Empezar'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Desciende todo lo que puedas'), findsOneWidget);
     expect(find.text('Gravity Ball'), findsOneWidget);
     expect(find.text('Jugar'), findsOneWidget);
@@ -47,6 +55,9 @@ void main() {
   testWidgets('keeps the active game when the app loses focus',
       (WidgetTester tester) async {
     await tester.pumpWidget(const GravityApp());
+    await tester.tap(find.text('Empezar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Jugar'));
     await tester.pump();
 

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'game.dart';
+import 'neon_art.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,13 +22,121 @@ class GravityApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xff52e5cf),
+          seedColor: cyan,
           brightness: Brightness.dark,
         ),
-        scaffoldBackgroundColor: const Color(0xff101726),
+        scaffoldBackgroundColor: midnight,
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: gold,
+            foregroundColor: midnight,
+            minimumSize: const Size(0, 48),
+            textStyle:
+                const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: midnight,
+          foregroundColor: ice,
+          centerTitle: true,
+        ),
         useMaterial3: true,
       ),
-      home: const GamePage());
+      home: const WelcomePage());
+}
+
+class WelcomePage extends StatelessWidget {
+  const WelcomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 530),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final compact = constraints.maxHeight < 580;
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Bienvenido a Gravity Ball',
+                      style: TextStyle(
+                        color: ice,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: SizedBox(
+                        height: (constraints.maxHeight * (compact ? .57 : .68))
+                            .clamp(160.0, 510.0),
+                        width: double.infinity,
+                        child: CustomPaint(
+                          painter: const WelcomeArtwork(),
+                          child: Align(
+                            alignment: const Alignment(0, -.73),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: ExcludeSemantics(
+                                child: Text.rich(
+                                  const TextSpan(children: [
+                                    TextSpan(
+                                        text: 'GRAVITY\n',
+                                        style: TextStyle(color: cyan)),
+                                    TextSpan(
+                                        text: 'BALL',
+                                        style: TextStyle(color: gold)),
+                                  ]),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: compact ? 41 : 52,
+                                    height: .89,
+                                    letterSpacing: -1.5,
+                                    fontStyle: FontStyle.italic,
+                                    fontWeight: FontWeight.w900,
+                                    shadows: const [
+                                      Shadow(color: violet, blurRadius: 20),
+                                      Shadow(
+                                          color: midnight,
+                                          offset: Offset(2, 4)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Empezar'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => const GamePage()),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class GamePage extends StatefulWidget {
@@ -163,8 +272,11 @@ class _GamePageState extends State<GamePage>
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('Nivel'),
+        const Text('Nivel',
+            style: TextStyle(color: violet, fontWeight: FontWeight.w700)),
         DropdownButton<Difficulty>(
+          dropdownColor: panel,
+          iconEnabledColor: violet,
           value: game.difficulty,
           isDense: true,
           items: [
@@ -187,13 +299,19 @@ class _GamePageState extends State<GamePage>
 
   Widget roundMenu(BuildContext context) {
     return ColoredBox(
-      color: Colors.black38,
+      color: midnight.withValues(alpha: .60),
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
           child: Card(
+            color: panel,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              side: BorderSide(color: cyan.withValues(alpha: .45)),
+              borderRadius: BorderRadius.circular(22),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -202,7 +320,10 @@ class _GamePageState extends State<GamePage>
                         ? 'Fin de la caída'
                         : 'Desciende todo lo que puedas',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: ice,
+                          fontWeight: FontWeight.w800,
+                        ),
                   ),
                   const SizedBox(height: 8),
                   if (game.finished)
@@ -213,10 +334,10 @@ class _GamePageState extends State<GamePage>
                     )
                   else
                     const Text(
-                      'Arrastra o inclina el teléfono para moverte a los lados. Pasa por los huecos y esquiva los pinchos. Los escudos azules te protegen durante 10 segundos.',
+                      'Pasa por los huecos y esquiva los pinchos. Recoge un escudo azul para protegerte durante 10 segundos.',
                       textAlign: TextAlign.center,
                     ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 18),
                   FilledButton.icon(
                     onPressed: start,
                     icon: const Icon(Icons.play_arrow),
@@ -235,6 +356,12 @@ class _GamePageState extends State<GamePage>
       Expanded(
         child: Card(
           margin: EdgeInsets.zero,
+          elevation: 0,
+          color: panel,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: color.withValues(alpha: .34)),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -243,9 +370,16 @@ class _GamePageState extends State<GamePage>
                 Row(children: [
                   Icon(icon, color: color, size: 16),
                   const SizedBox(width: 4),
-                  Expanded(child: Text(label)),
+                  Expanded(
+                      child: Text(label,
+                          style: const TextStyle(color: ice, fontSize: 12))),
                 ]),
-                Text(value, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                      fontSize: 20, color: color, fontWeight: FontWeight.w800),
+                ),
               ],
             ),
           ),
@@ -253,14 +387,19 @@ class _GamePageState extends State<GamePage>
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) saveRecord();
+      },
+      child: Scaffold(
         appBar: AppBar(
-          title: const Text('Gravity Ball'),
+          title: const Text('Gravity Ball',
+              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6)),
           actions: [
             IconButton(
               tooltip: 'Reiniciar partida',
               onPressed: () => setState(reset),
-              icon: const Icon(Icons.restart_alt),
+              icon: const Icon(Icons.restart_alt, color: cyan),
             ),
           ],
         ),
@@ -269,11 +408,11 @@ class _GamePageState extends State<GamePage>
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: Column(children: [
               Row(children: [
-                stat(Icons.south, const Color(0xff76dfff), 'Profundidad',
+                stat(Icons.south_rounded, cyan, 'Profundidad',
                     '${game.score} m'),
                 const SizedBox(width: 10),
-                stat(Icons.emoji_events_outlined, const Color(0xffffcc69),
-                    'Récord', '${math.max(bestDepth, game.score)} m'),
+                stat(Icons.emoji_events_outlined, gold, 'Récord',
+                    '${math.max(bestDepth, game.score)} m'),
                 const SizedBox(width: 10),
                 difficultyPicker(),
               ]),
@@ -286,7 +425,7 @@ class _GamePageState extends State<GamePage>
                     game.reset(size);
                   }
                   return ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(19),
                     child: Stack(fit: StackFit.expand, children: [
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -315,6 +454,8 @@ class _GamePageState extends State<GamePage>
                           right: 10,
                           child: IgnorePointer(
                             child: Chip(
+                              backgroundColor: panel,
+                              side: const BorderSide(color: cyan),
                               avatar: const Icon(
                                 Icons.shield_outlined,
                                 color: Color(0xff76dfff),
@@ -331,12 +472,25 @@ class _GamePageState extends State<GamePage>
                   );
                 }),
               ),
-              const SizedBox(height: 8),
-              Text('Monedas: ${game.coins}'),
+              const SizedBox(height: 10),
+              Row(children: [
+                const Icon(Icons.toll_rounded, color: gold, size: 18),
+                const SizedBox(width: 5),
+                Text('Monedas: ${game.coins}',
+                    style: const TextStyle(color: gold)),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Arrastra o inclina para moverte',
+                    textAlign: TextAlign.end,
+                    style: TextStyle(color: ice, fontSize: 12),
+                  ),
+                ),
+              ]),
             ]),
           ),
         ),
-      );
+      ));
 }
 
 class GamePainter extends CustomPainter {
@@ -370,7 +524,7 @@ class GamePainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xffb52f53), Color(0xff441a3b), Color(0xffb52f53)],
+          colors: [Color(0xffff623c), Color(0xff5e122a), Color(0xffff3947)],
         ).createShader(bounds),
     );
     canvas.drawPath(
@@ -378,21 +532,12 @@ class GamePainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = const Color(0xffffb6c8),
+        ..color = const Color(0xffff9470),
     );
   }
 
   void drawBall(Canvas canvas, Offset position) {
-    final bounds = Rect.fromCircle(center: position, radius: game.radius);
-    canvas.drawCircle(
-      position,
-      game.radius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.4, -.4),
-          colors: [Color(0xfffff4ce), Color(0xfff5a84f), Color(0xffad5227)],
-        ).createShader(bounds),
-    );
+    paintGoldBall(canvas, position, game.radius);
   }
 
   void drawBurst(Canvas canvas, Offset impact, double progress) {
@@ -423,9 +568,9 @@ class GamePainter extends CustomPainter {
     canvas.translate(rotor.center.dx, rotor.center.dy);
     canvas.rotate(game.time * 3);
     canvas.drawCircle(
-        Offset.zero, radius, Paint()..color = const Color(0xffbd4163));
+        Offset.zero, radius, Paint()..color = const Color(0xffd82d49));
     final edge = Paint()
-      ..color = const Color(0xffffb6c8)
+      ..color = const Color(0xffffa078)
       ..strokeWidth = 2;
     for (var blade = 0; blade < 6; blade++) {
       canvas.drawLine(
@@ -465,22 +610,39 @@ class GamePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
-    canvas.drawRect(
-      bounds,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff1d3048), Color(0xff101b2e)],
-        ).createShader(bounds),
-    );
-    final grid = Paint()..color = const Color(0xff293c54);
-    for (double x = 0; x < size.width; x += 32) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    if (size.isEmpty) return;
+    paintSpace(canvas, size);
+    final streak = Paint()..strokeWidth = 1;
+    for (var lane = 1; lane < 9; lane++) {
+      final x = size.width * lane / 9;
+      final color = lane < 5 ? cyan : violet;
+      for (double y = (lane * 17 - game.scrollOffset * .72) % 84 - 84;
+          y < size.height;
+          y += 84) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(x, y + 10 + lane % 4 * 6),
+          streak..color = color.withValues(alpha: .25),
+        );
+      }
     }
-    for (double y = -(game.scrollOffset % 32); y < size.height; y += 32) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    for (final (x, color) in [(1.0, cyan), (size.width - 1, violet)]) {
+      final top = Offset(x, 0);
+      final bottom = Offset(x, size.height);
+      canvas.drawLine(
+        top,
+        bottom,
+        Paint()
+          ..color = color.withValues(alpha: .83)
+          ..strokeWidth = 6
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+      );
+      canvas.drawLine(
+          top,
+          bottom,
+          Paint()
+            ..color = color
+            ..strokeWidth = 2);
     }
     for (final row in game.rows) {
       final y = game.rowY(row);
@@ -488,12 +650,23 @@ class GamePainter extends CustomPainter {
         if (row.kind == ObstacleKind.spikes) {
           drawSpikes(canvas, bar);
         } else {
-          final color = row.kind == ObstacleKind.movingBar
-              ? const Color(0xff6b8fd0)
-              : const Color(0xff405a7f);
+          final color = row.kind == ObstacleKind.movingBar ? violet : cyan;
+          final shape = RRect.fromRectAndRadius(bar, const Radius.circular(4));
           canvas.drawRRect(
-            RRect.fromRectAndRadius(bar, const Radius.circular(4)),
-            Paint()..color = color,
+            shape,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color.lerp(midnight, color, .65)!, panel],
+              ).createShader(bar),
+          );
+          canvas.drawRRect(
+            shape,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..color = color
+              ..strokeWidth = 1.3,
           );
         }
       }

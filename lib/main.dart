@@ -72,9 +72,10 @@ class _GamePageState extends State<GamePage>
   }
 
   void tick(Duration now) {
-    final dt = last == null
+    final elapsed = last == null
         ? 0.0
-        : ((now - last!).inMicroseconds / 1000000).clamp(0.0, .035).toDouble();
+        : (now - last!).inMicroseconds / Duration.microsecondsPerSecond;
+    final dt = math.min(elapsed, .035);
     last = now;
     if (!foreground) return;
     if (burstRemaining > 0) {
@@ -82,7 +83,7 @@ class _GamePageState extends State<GamePage>
       return;
     }
     if (!game.running) return;
-    final event = game.step(tilt, dt);
+    final event = game.step(tilt, dt, elapsed: elapsed);
     if (event == 1) HapticFeedback.selectionClick();
     if (event == -1) {
       HapticFeedback.lightImpact();
@@ -185,7 +186,7 @@ class _GamePageState extends State<GamePage>
                     )
                   else
                     const Text(
-                      'Cada cristal vale 10 puntos. Al tocar las púas pierdes una vida. Gana al alcanzar la meta antes de quedarte sin vidas.',
+                      'Los cristales verdes valen 10 puntos. Los escudos azules te protegen de las púas por 10 segundos. Alcanza la meta antes de quedarte sin vidas.',
                       textAlign: TextAlign.center,
                     ),
                   const SizedBox(height: 8),
@@ -301,6 +302,22 @@ class _GamePageState extends State<GamePage>
                               : null,
                         ),
                       ),
+                      if (game.shieldActive)
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: IgnorePointer(
+                            child: Chip(
+                              avatar: const Icon(
+                                Icons.shield_outlined,
+                                color: Color(0xff76dfff),
+                              ),
+                              label: Text(
+                                'Escudo · ${game.shieldRemaining.ceil()} s',
+                              ),
+                            ),
+                          ),
+                        ),
                       if (!game.running && burstRemaining == 0)
                         roundMenu(context),
                     ]),
@@ -335,6 +352,7 @@ class _GamePageState extends State<GamePage>
 }
 
 class GamePainter extends CustomPainter {
+  static const shieldColor = Color(0xff76dfff);
   final GravityGame game;
   final double? burst;
   GamePainter(this.game, this.burst);
@@ -435,20 +453,45 @@ class GamePainter extends CustomPainter {
     }
     final target = game.target;
     final radius = game.targetRadius;
-    canvas.drawCircle(target, radius, Paint()..color = const Color(0xff236a65));
-    final crystal = Path()
-      ..moveTo(target.dx, target.dy - radius)
-      ..lineTo(target.dx + radius * .75, target.dy)
-      ..lineTo(target.dx, target.dy + radius)
-      ..lineTo(target.dx - radius * .75, target.dy)
-      ..close();
-    canvas.drawPath(crystal, Paint()..color = const Color(0xff68f5be));
+    if (game.targetIsShield) {
+      final shield = Path()
+        ..moveTo(target.dx, target.dy - radius)
+        ..lineTo(target.dx + radius * .8, target.dy - radius * .65)
+        ..lineTo(target.dx + radius * .65, target.dy + radius * .35)
+        ..lineTo(target.dx, target.dy + radius)
+        ..lineTo(target.dx - radius * .65, target.dy + radius * .35)
+        ..lineTo(target.dx - radius * .8, target.dy - radius * .65)
+        ..close();
+      canvas.drawPath(shield, Paint()..color = shieldColor);
+    } else {
+      canvas.drawCircle(
+          target, radius, Paint()..color = const Color(0xff236a65));
+      final crystal = Path()
+        ..moveTo(target.dx, target.dy - radius)
+        ..lineTo(target.dx + radius * .75, target.dy)
+        ..lineTo(target.dx, target.dy + radius)
+        ..lineTo(target.dx - radius * .75, target.dy)
+        ..close();
+      canvas.drawPath(crystal, Paint()..color = const Color(0xff68f5be));
+    }
     final impact = game.impact;
     final progress = burst;
     if (progress != null && impact != null) {
       drawBurst(canvas, impact, progress);
     } else if (game.lives > 0) {
       drawBall(canvas, game.ball);
+      final remaining = game.shieldRemaining;
+      if (game.shieldActive &&
+          (remaining > 2 || (remaining * 6).ceil().isEven)) {
+        canvas.drawCircle(
+          game.ball,
+          game.radius + 5,
+          Paint()
+            ..color = shieldColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3,
+        );
+      }
     }
   }
 

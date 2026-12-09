@@ -3,6 +3,59 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_gravity_ball/game.dart';
 
 void main() {
+  void collect(GravityGame game, int count) {
+    for (var item = 0; item < count; item++) {
+      game.target = game.ball;
+      expect(game.step(Offset.zero, 0), 1);
+    }
+  }
+
+  test('el quinto objeto protege hasta que se agota el tiempo', () {
+    final game = GravityGame()..reset(const Size(320, 500));
+    game.running = true;
+    collect(game, 4);
+    expect(game.targetIsShield, isTrue);
+    collect(game, 1);
+    expect(game.score, 40);
+    expect(game.shieldRemaining, 10);
+    expect(game.targetIsShield, isFalse);
+
+    game.ball = game.obstacles.first.center;
+    expect(game.step(Offset.zero, 0, elapsed: 9), 0);
+    expect(game.shieldRemaining, 1);
+    expect(game.lives, 3);
+    expect(game.impact, isNull);
+
+    expect(game.step(Offset.zero, 0, elapsed: 1), -1);
+    expect(game.shieldActive, isFalse);
+    expect(game.lives, 2);
+  });
+
+  test('recoger otro escudo repone 10 segundos y reiniciar lo elimina', () {
+    final game = GravityGame()..difficulty = Difficulty.hard;
+    game.reset(const Size(320, 500));
+    game.running = true;
+    collect(game, 5);
+    game.step(Offset.zero, 0, elapsed: 4);
+    expect(game.shieldRemaining, 6);
+    collect(game, 5);
+    expect(game.shieldRemaining, 10);
+
+    game.reset(game.size);
+    expect(game.shieldActive, isFalse);
+    expect(game.targetIsShield, isFalse);
+  });
+
+  test('ganar desactiva el escudo', () {
+    final game = GravityGame()..reset(const Size(320, 500));
+    game.running = true;
+    collect(game, 5);
+    expect(game.shieldActive, isTrue);
+    collect(game, 1);
+    expect(game.won, isTrue);
+    expect(game.shieldActive, isFalse);
+  });
+
   test('recoger objetivo suma diez puntos', () {
     final g = GravityGame()..reset(const Size(320, 500));
     g.running = true;

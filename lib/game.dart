@@ -2,65 +2,139 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 enum Difficulty {
-  easy('Fácil', 3, 50),
-  medium('Medio', 3, 70),
-  hard('Difícil', 2, 100);
+  easy('Fácil', 105, 106),
+  medium('Medio', 125, 96),
+  hard('Difícil', 145, 86);
 
-  const Difficulty(this.label, this.startingLives, this.goal);
+  const Difficulty(this.label, this.initialSpeed, this.initialGap);
 
   final String label;
-  final int startingLives;
-  final int goal;
+  final double initialSpeed;
+  final double initialGap;
+}
+
+enum ObstacleKind { platform, spikes, movingBar, rotor }
+
+class ObstacleRow {
+  ObstacleRow(this.depth, this.gapCenter, this.gapWidth, this.kind, this.index);
+
+  final double depth;
+  final double gapCenter;
+  final double gapWidth;
+  final ObstacleKind kind;
+  final int index;
+  bool collected = false;
+
+  bool get isShield => index % 5 == 0;
+
+  double center(double time, double width) {
+    if (kind != ObstacleKind.movingBar) return gapCenter;
+    final edgeDistance = min(gapCenter, width - gapCenter) - gapWidth / 2;
+    final amplitude = min(22.0, max(0.0, edgeDistance));
+    return gapCenter + sin(time * 1.8 + index) * amplitude;
+  }
+
+  Iterable<Rect> bars(double y, double time, double width) sync* {
+    if (kind == ObstacleKind.rotor) return;
+    final x = center(time, width);
+    final left = x - gapWidth / 2;
+    final right = x + gapWidth / 2;
+    if (left > 0) yield Rect.fromLTRB(0, y - 9, left, y + 9);
+    if (right < width) yield Rect.fromLTRB(right, y - 9, width, y + 9);
+  }
+
+  Iterable<Rect> rotors(double y, double width) sync* {
+    if (kind != ObstacleKind.rotor) return;
+    final left = gapCenter - gapWidth / 2;
+    final right = gapCenter + gapWidth / 2;
+    final leftRadius = min(22.0, left / 2);
+    final rightRadius = min(22.0, (width - right) / 2);
+    if (leftRadius >= 7) {
+      yield Rect.fromCircle(center: Offset(left / 2, y), radius: leftRadius);
+    }
+    if (rightRadius >= 7) {
+      yield Rect.fromCircle(
+        center: Offset((right + width) / 2, y),
+        radius: rightRadius,
+      );
+    }
+  }
+
+  Offset collectible(double y) => Offset(gapCenter, y - 46);
 }
 
 /// Motor independiente del sensor y de la interfaz.
 class GravityGame {
   static const shieldDuration = 10.0;
-  static const _shieldInterval = 5;
+  static const rowSpacing = 164.0;
+  static const maxHorizontalSpeed = 450.0;
+  static const minGap = 62.0;
+
+  GravityGame({Random? random}) : random = random ?? Random();
 
   final Random random;
-  GravityGame({Random? random}) : random = random ?? Random();
+  final List<ObstacleRow> rows = [];
   Size size = Size.zero;
-  Offset ball = Offset.zero, velocity = Offset.zero, target = Offset.zero;
-  List<Rect> obstacles = [];
-  int score = 0, lives = 3;
+  Offset ball = Offset.zero;
+  double _velocityX = 0;
+  double _depth = 0;
+  double time = 0;
+  double _nextRow = 0;
+  double _lastGap = 0;
+  int _rowIndex = 0;
+  int coins = 0;
   bool running = false;
   Difficulty difficulty = Difficulty.easy;
   Offset? impact;
-  int _collected = 0;
+  bool finished = false;
   double _shieldRemaining = 0;
-  bool get targetIsShield => (_collected + 1) % _shieldInterval == 0;
+
+  int get score => (_depth / 38).floor();
+  int get difficultyStage => max(score ~/ 10, time ~/ 15);
+  double get fallSpeed =>
+      min(255, difficulty.initialSpeed + 9 * difficultyStage);
   double get shieldRemaining => _shieldRemaining;
   bool get shieldActive => shieldRemaining > 0;
-  bool get won => score >= difficulty.goal;
-  bool get finished => won || lives == 0;
   double get radius => 14;
   double get targetRadius => 12;
+  double get anchor => size.height / 3;
+  double get scrollOffset => _depth;
+
   void reset(Size s) {
     size = s;
-    score = 0;
-    lives = difficulty.startingLives;
     running = false;
+    finished = false;
     impact = null;
-    _collected = 0;
+    _velocityX = 0;
+    _depth = 0;
+    time = 0;
+    coins = 0;
     _shieldRemaining = 0;
-    ball = Offset(s.width / 2, s.height / 2);
-    velocity = Offset.zero;
-    obstacles = [
-      Rect.fromLTRB(
-          s.width * .12, s.height * .30, s.width * .45, s.height * .35),
-      Rect.fromLTRB(
-          s.width * .55, s.height * .60, s.width * .88, s.height * .65),
-      Rect.fromLTRB(
-          s.width * .20, s.height * .78, s.width * .60, s.height * .83),
-      if (difficulty != Difficulty.easy)
-        Rect.fromLTRB(
-            s.width * .53, s.height * .15, s.width * .86, s.height * .20),
-      if (difficulty == Difficulty.hard)
-        Rect.fromLTRB(
-            s.width * .12, s.height * .55, s.width * .39, s.height * .60),
-    ];
-    relocate();
+    ball = Offset(size.width / 2, anchor);
+    rows.clear();
+    _nextRow = size.height + 48;
+    _lastGap = ball.dx;
+    _rowIndex = 0;
+    if (size.width >= minGap && size.height >= 80) _fillRows();
+  }
+
+  double rowY(ObstacleRow row) => row.depth - _depth;
+
+  void _fillRows() {
+    while (_nextRow - _depth <= size.height + rowSpacing) {
+      final gap = min(
+          size.width, max(minGap, difficulty.initialGap - 3 * difficultyStage));
+      final halfGap = gap / 2;
+      final shift = min(size.width * .24, 92.0);
+      final left = max(halfGap, _lastGap - shift);
+      final right = min(size.width - halfGap, _lastGap + shift);
+      final center = left + random.nextDouble() * (right - left);
+      final kind = ObstacleKind.values[_rowIndex % ObstacleKind.values.length];
+      _rowIndex++;
+      rows.add(ObstacleRow(_nextRow, center, gap, kind, _rowIndex));
+      _lastGap = center;
+      _nextRow += rowSpacing;
+    }
   }
 
   bool hits(Offset p, double r, Rect rect) {
@@ -69,57 +143,72 @@ class GravityGame {
     return (p - nearest).distance <= r;
   }
 
-  void relocate() {
-    for (int i = 0; i < 300; i++) {
-      final p = Offset(20 + random.nextDouble() * max(0, size.width - 40),
-          20 + random.nextDouble() * max(0, size.height - 40));
-      if ((p - ball).distance > radius + targetRadius + 12 &&
-          !obstacles.any((r) => hits(p, radius + targetRadius, r))) {
-        target = p;
-        return;
-      }
-    }
-    target = const Offset(20, 20);
+  int _end({required bool hitSpikes}) {
+    if (hitSpikes) impact = ball;
+    finished = true;
+    running = false;
+    _shieldRemaining = 0;
+    return -1;
   }
 
-  /// Devuelve 1 al recoger un objetivo, -1 al chocar, 0 en otro caso.
-  int step(Offset tilt, double dt, {double? elapsed}) {
-    if (!running || finished || size.width < 40 || size.height < 40) return 0;
-    _shieldRemaining = max(0.0, _shieldRemaining - (elapsed ?? dt));
-    velocity = (velocity + tilt * (95 * dt)) * pow(.97, dt * 60).toDouble();
-    if (velocity.distance > 450) velocity = velocity / velocity.distance * 450;
-    final p = ball + velocity * dt;
-    if (p.dx < radius || p.dx > size.width - radius) {
-      velocity = Offset(-velocity.dx * .65, velocity.dy);
-    }
-    if (p.dy < radius || p.dy > size.height - radius) {
-      velocity = Offset(velocity.dx, -velocity.dy * .65);
-    }
-    ball = Offset(p.dx.clamp(radius, size.width - radius).toDouble(),
-        p.dy.clamp(radius, size.height - radius).toDouble());
-    if (!shieldActive && obstacles.any((r) => hits(ball, radius, r))) {
-      lives--;
-      impact = ball;
-      ball = Offset(size.width / 2, size.height / 2);
-      velocity = Offset.zero;
-      if (lives == 0) running = false;
-      return -1;
-    }
-    if ((ball - target).distance <= radius + targetRadius) {
-      if (targetIsShield) {
-        _shieldRemaining = shieldDuration;
-      } else {
-        score += 10;
+  /// Devuelve 1 al recoger un objeto, -1 al perder, 0 en otro caso.
+  int step(Offset tilt, double dt, {double? elapsed, double? dragX}) {
+    if (!running || size.width < minGap || size.height < 80) return 0;
+    final seconds = elapsed ?? dt;
+    _shieldRemaining = max(0.0, _shieldRemaining - seconds);
+    time += seconds;
+    final rise = fallSpeed * dt;
+    _depth += rise;
+    _fillRows();
+    rows.removeWhere((row) => rowY(row) < -24);
+
+    _velocityX =
+        (_velocityX + tilt.dx * (95 * dt)) * pow(.97, dt * 60).toDouble();
+    _velocityX = _velocityX.clamp(-maxHorizontalSpeed, maxHorizontalSpeed);
+    final dx = dragX == null
+        ? _velocityX * dt
+        : (dragX - ball.dx)
+            .clamp(-maxHorizontalSpeed * dt, maxHorizontalSpeed * dt);
+    if (dragX != null) _velocityX = 0;
+
+    final previous = ball;
+    ball = Offset(
+      (ball.dx + dx).clamp(radius, size.width - radius),
+      min(anchor, ball.dy + 330 * dt),
+    );
+
+    var collected = false;
+    for (final row in rows) {
+      final y = rowY(row);
+      if ((ball.dy - y).abs() <= 48) {
+        for (final bar in row.bars(y, time, size.width)) {
+          if (!hits(ball, radius, bar)) continue;
+          if (row.kind == ObstacleKind.spikes) {
+            if (!shieldActive) return _end(hitSpikes: true);
+          } else if (previous.dy <= bar.center.dy + rise) {
+            ball = Offset(ball.dx, min(ball.dy, bar.top - radius));
+          }
+        }
+        if (!shieldActive) {
+          for (final rotor in row.rotors(y, size.width)) {
+            if ((ball - rotor.center).distance <= radius + rotor.width / 2) {
+              return _end(hitSpikes: true);
+            }
+          }
+        }
       }
-      _collected++;
-      if (won) {
-        running = false;
-        _shieldRemaining = 0;
-      } else {
-        relocate();
+      if (!row.collected &&
+          (ball - row.collectible(y)).distance <= radius + targetRadius) {
+        row.collected = true;
+        collected = true;
+        if (row.isShield) {
+          _shieldRemaining = shieldDuration;
+        } else {
+          coins++;
+        }
       }
-      return 1;
     }
-    return 0;
+    if (ball.dy + radius <= 0) return _end(hitSpikes: false);
+    return collected ? 1 : 0;
   }
 }

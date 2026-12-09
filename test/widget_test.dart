@@ -7,19 +7,25 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_gravity_ball/main.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'best_depth_meters': 28});
+  });
+
   testWidgets('Gravity app starts with a playable menu',
       (WidgetTester tester) async {
     await tester.pumpWidget(const GravityApp());
 
-    expect(find.text('Recoge los cristales'), findsOneWidget);
+    await tester.pump();
+    expect(find.text('Desciende todo lo que puedas'), findsOneWidget);
     expect(find.text('Gravity Ball'), findsOneWidget);
     expect(find.text('Jugar'), findsOneWidget);
-    expect(find.text('Inclina el teléfono para mover la bola'), findsOneWidget);
-    expect(find.text('0 / 50'), findsOneWidget);
+    expect(find.text('0 m'), findsOneWidget);
+    expect(find.text('28 m'), findsOneWidget);
 
     await tester.tap(find.text('Fácil'));
     await tester.pump();
@@ -27,8 +33,7 @@ void main() {
     await tester.tap(find.text('Medio').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('0 / 70'), findsOneWidget);
-    expect(find.text('7 cristales · 3 vidas'), findsOneWidget);
+    expect(find.text('Medio'), findsOneWidget);
 
     await tester.tap(find.text('Medio'));
     await tester.pump();
@@ -36,8 +41,7 @@ void main() {
     await tester.tap(find.text('Difícil').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('0 / 100'), findsOneWidget);
-    expect(find.text('10 cristales · 2 vidas'), findsOneWidget);
+    expect(find.text('Difícil'), findsOneWidget);
   });
 
   testWidgets('keeps the active game when the app loses focus',

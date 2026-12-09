@@ -1,108 +1,101 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_gravity_ball/game.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  void collect(GravityGame game, int count) {
-    for (var item = 0; item < count; item++) {
-      game.target = game.ball;
-      expect(game.step(Offset.zero, 0), 1);
-    }
-  }
-
-  test('el quinto objeto protege hasta que se agota el tiempo', () {
-    final game = GravityGame()..reset(const Size(320, 500));
-    game.running = true;
-    collect(game, 4);
-    expect(game.targetIsShield, isTrue);
-    collect(game, 1);
-    expect(game.score, 40);
-    expect(game.shieldRemaining, 10);
-    expect(game.targetIsShield, isFalse);
-
-    game.ball = game.obstacles.first.center;
-    expect(game.step(Offset.zero, 0, elapsed: 9), 0);
-    expect(game.shieldRemaining, 1);
-    expect(game.lives, 3);
-    expect(game.impact, isNull);
-
-    expect(game.step(Offset.zero, 0, elapsed: 1), -1);
-    expect(game.shieldActive, isFalse);
-    expect(game.lives, 2);
-  });
-
-  test('recoger otro escudo repone 10 segundos y reiniciar lo elimina', () {
-    final game = GravityGame()..difficulty = Difficulty.hard;
+  GravityGame start({Difficulty difficulty = Difficulty.easy}) {
+    final game = GravityGame(random: Random(9))..difficulty = difficulty;
     game.reset(const Size(320, 500));
     game.running = true;
-    collect(game, 5);
-    game.step(Offset.zero, 0, elapsed: 4);
-    expect(game.shieldRemaining, 6);
-    collect(game, 5);
-    expect(game.shieldRemaining, 10);
+    return game;
+  }
+
+  test('cae sin entrada e ignora el eje vertical del acelerómetro', () {
+    final game = start();
+    final original = game.ball;
+    final row = game.rows.first;
+    final y = game.rowY(row);
+    for (var frame = 0; frame < 40; frame++) {
+      game.step(const Offset(0, 9), .016);
+    }
+    expect(game.ball, original);
+    expect(game.rowY(row), lessThan(y));
+    expect(game.score, greaterThan(0));
+    game.step(Offset.zero, .016, dragX: 280);
+    expect(game.ball.dx, greaterThan(original.dx));
+    expect(game.ball.dy, original.dy);
+  });
+
+  test('se puede seguir el corredor procedural mientras sube la dificultad',
+      () {
+    final game = start(difficulty: Difficulty.hard);
+    final initialSpeed = game.fallSpeed;
+    final initialGap = game.rows.first.gapWidth;
+    for (var frame = 0; frame < 4200; frame++) {
+      final next =
+          game.rows.firstWhere((row) => game.rowY(row) > game.anchor - 36);
+      final x = next.center(game.time, game.size.width);
+      expect(game.step(Offset.zero, .016, dragX: x), isNot(-1));
+      expect(game.rows.length, lessThan(7));
+    }
+    expect(game.fallSpeed, greaterThan(initialSpeed));
+    expect(game.rows.last.gapWidth, lessThan(initialGap));
+    expect(game.rows.last.gapWidth, greaterThan(game.radius * 2));
+  });
+
+  test('un pincho termina la partida al instante', () {
+    final game = start();
+    game.rows
+        .insert(0, ObstacleRow(game.anchor, 160, 100, ObstacleKind.spikes, 1));
+    game.ball = Offset(40, game.anchor);
+    expect(game.step(Offset.zero, 0), -1);
+    expect(game.impact, game.ball);
+    expect(game.finished, isTrue);
+    expect(game.running, isFalse);
+  });
+
+  test('una plataforma puede empujar la bola fuera de la pantalla', () {
+    final game = start();
+    game.rows.insert(
+        0, ObstacleRow(game.anchor + 20, 160, 100, ObstacleKind.platform, 1));
+    game.ball = Offset(40, game.anchor);
+    for (var frame = 0; frame < 160 && game.running; frame++) {
+      game.step(Offset.zero, .016);
+    }
+    expect(game.finished, isTrue);
+    expect(game.impact, isNull);
+  });
+
+  test(
+      'recoger escudos protege, refresca el tiempo y permite perder al expirar',
+      () {
+    final game = start();
+    void collectShield(int index) {
+      final depth = game.anchor + 46 + game.scrollOffset;
+      game.rows.insert(
+          0, ObstacleRow(depth, 160, 100, ObstacleKind.platform, index));
+      game.ball = Offset(160, game.anchor);
+      expect(game.step(Offset.zero, 0), 1);
+      expect(game.shieldRemaining, 10);
+    }
+
+    collectShield(5);
+    game.step(Offset.zero, 0, elapsed: 7);
+    expect(game.shieldRemaining, 3);
+    collectShield(10);
+
+    final depth = game.anchor + game.scrollOffset;
+    game.rows.insert(0, ObstacleRow(depth, 160, 100, ObstacleKind.spikes, 1));
+    game.ball = Offset(40, game.anchor);
+    expect(game.step(Offset.zero, 0, elapsed: 9), 0);
+    expect(game.shieldRemaining, 1);
+    expect(game.step(Offset.zero, 0, elapsed: 1), -1);
+    expect(game.shieldActive, isFalse);
 
     game.reset(game.size);
     expect(game.shieldActive, isFalse);
-    expect(game.targetIsShield, isFalse);
+    expect(game.score, 0);
   });
-
-  test('ganar desactiva el escudo', () {
-    final game = GravityGame()..reset(const Size(320, 500));
-    game.running = true;
-    collect(game, 5);
-    expect(game.shieldActive, isTrue);
-    collect(game, 1);
-    expect(game.won, isTrue);
-    expect(game.shieldActive, isFalse);
-  });
-
-  test('recoger objetivo suma diez puntos', () {
-    final g = GravityGame()..reset(const Size(320, 500));
-    g.running = true;
-    g.target = g.ball;
-    expect(g.step(Offset.zero, .016), 1);
-    expect(g.score, 10);
-  });
-  test('choque resta una vida', () {
-    final g = GravityGame()..reset(const Size(320, 500));
-    g.running = true;
-    g.ball = g.obstacles.first.center;
-    final impact = g.ball;
-    expect(g.step(Offset.zero, .016), -1);
-    expect(g.lives, 2);
-    expect(g.impact, impact);
-    expect(g.running, isTrue);
-  });
-
-  test('la partida difícil termina al perder la última vida', () {
-    final g = GravityGame()..difficulty = Difficulty.hard;
-    g.reset(const Size(320, 500));
-    expect(g.lives, 2);
-    expect(g.obstacles, hasLength(5));
-
-    g.running = true;
-    for (var collision = 0; collision < 2; collision++) {
-      g.ball = g.obstacles.first.center;
-      expect(g.step(Offset.zero, .016), -1);
-    }
-    expect(g.running, isFalse);
-    expect(g.finished, isTrue);
-    expect(g.won, isFalse);
-  });
-
-  for (final difficulty in Difficulty.values) {
-    test('la meta de ${difficulty.name} gana y detiene la partida', () {
-      final g = GravityGame()..difficulty = difficulty;
-      g.reset(const Size(320, 500));
-      g.running = true;
-      g.score = difficulty.goal - 10;
-      g.target = g.ball;
-
-      expect(g.step(Offset.zero, .016), 1);
-      expect(g.score, difficulty.goal);
-      expect(g.won, isTrue);
-      expect(g.running, isFalse);
-      expect(g.step(Offset.zero, .016), 0);
-    });
-  }
 }

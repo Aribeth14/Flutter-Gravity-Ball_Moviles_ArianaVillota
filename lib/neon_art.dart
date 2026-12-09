@@ -8,12 +8,55 @@ const violet = Color(0xffba63ff);
 const gold = Color(0xffffd652);
 const ice = Color(0xffe7f4ff);
 
-void paintSpace(Canvas canvas, Size size) {
+typedef ArenaColors = ({Color left, Color right, Color background});
+
+ArenaColors arenaColorsAt(double meters) {
+  const palettes = [
+    (left: cyan, right: violet, background: midnight),
+    (
+      left: Color(0xff64ffc3),
+      right: Color(0xff3f8fff),
+      background: Color(0xff051a25)
+    ),
+    (
+      left: Color(0xffffcf68),
+      right: Color(0xffed63ba),
+      background: Color(0xff201027)
+    ),
+    (
+      left: Color(0xffc393ff),
+      right: Color(0xffff8251),
+      background: Color(0xff160c31)
+    ),
+  ];
+  final zone = (meters / 25).floor();
+  final progress = ((meters % 25 - 15) / 10).clamp(0.0, 1.0);
+  final from = palettes[zone % palettes.length];
+  final to = palettes[(zone + 1) % palettes.length];
+  return (
+    left: Color.lerp(from.left, to.left, progress)!,
+    right: Color.lerp(from.right, to.right, progress)!,
+    background: Color.lerp(from.background, to.background, progress)!,
+  );
+}
+
+void paintSpace(Canvas canvas, Size size, {ArenaColors? arena}) {
   final bounds = Offset.zero & size;
-  canvas.drawRect(bounds, Paint()..color = midnight);
+  final base = arena?.background ?? midnight;
+  canvas.drawRect(bounds, Paint()..color = base);
   for (final (alignment, color) in [
-    (const Alignment(-.85, -.55), const Color(0xff122f85)),
-    (const Alignment(.95, .46), const Color(0xff40147b)),
+    (
+      const Alignment(-.85, -.55),
+      arena == null
+          ? const Color(0xff122f85)
+          : Color.lerp(base, arena.left, .30)!,
+    ),
+    (
+      const Alignment(.95, .46),
+      arena == null
+          ? const Color(0xff40147b)
+          : Color.lerp(base, arena.right, .31)!,
+    ),
   ]) {
     canvas.drawRect(
       bounds,

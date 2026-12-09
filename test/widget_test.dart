@@ -10,8 +10,20 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_gravity_ball/main.dart';
+import 'package:flutter_gravity_ball/neon_art.dart';
 
 void main() {
+  test('la paleta cambia de manera continua al bajar', () {
+    final first = arenaColorsAt(0);
+    final second = arenaColorsAt(25);
+    final transition = arenaColorsAt(20);
+    expect(second.left, isNot(first.left));
+    expect(second.background, isNot(first.background));
+    expect(transition.left, isNot(first.left));
+    expect(transition.left, isNot(second.left));
+    expect(arenaColorsAt(100), first);
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({'best_depth_meters': 28});
   });
@@ -58,6 +70,10 @@ void main() {
     await tester.tap(find.text('Empezar'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byTooltip('Silenciar música'), findsOneWidget);
+    await tester.tap(find.byTooltip('Silenciar música'));
+    await tester.pump();
+    expect(find.byTooltip('Activar música'), findsOneWidget);
     await tester.tap(find.text('Jugar'));
     await tester.pump();
 

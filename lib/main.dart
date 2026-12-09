@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -160,6 +161,10 @@ class _GamePageState extends State<GamePage>
   static const burstDuration = .55;
   double burstRemaining = 0;
   bool foreground = true;
+  bool musicMuted = false;
+  bool musicReady = false;
+  AudioPlayer? music;
+  Future<void> musicCommands = Future.value();
   @override
   void initState() {
     super.initState();
@@ -205,6 +210,34 @@ class _GamePageState extends State<GamePage>
     }, onError: (Object _) => tilt = Offset.zero);
   }
 
+  void syncMusic() {
+    musicCommands = musicCommands.then((_) async {
+      if (!mounted) return;
+      try {
+        if (musicMuted || !foreground || !game.running) {
+          await music?.pause();
+          return;
+        }
+        final player = music ??= AudioPlayer();
+        if (!musicReady) {
+          await player.setReleaseMode(ReleaseMode.loop);
+          await player.setVolume(.46);
+          await player.setSource(AssetSource('audio/arcade.wav'));
+          musicReady = true;
+        }
+        if (mounted && !musicMuted && foreground && game.running) {
+          await player.resume();
+        }
+      } on PlatformException catch (error) {
+        debugPrint('No se pudo reproducir la música: ${error.code}');
+      } on MissingPluginException {
+        // El juego sigue disponible sin audio en esta plataforma.
+      } on TimeoutException {
+        debugPrint('El reproductor de música no respondió a tiempo.');
+      }
+    });
+  }
+
   void tick(Duration now) {
     final elapsed = last == null
         ? 0.0
@@ -224,6 +257,7 @@ class _GamePageState extends State<GamePage>
       if (game.impact != null) burstRemaining = burstDuration;
       saveRecord();
       dragX = null;
+      syncMusic();
     }
     if (mounted) setState(() {});
   }
@@ -242,6 +276,7 @@ class _GamePageState extends State<GamePage>
       if (subscription?.isPaused ?? false) subscription?.resume();
       last = null;
     }
+    syncMusic();
     if (mounted) setState(() {});
   }
 
@@ -250,6 +285,15 @@ class _GamePageState extends State<GamePage>
     WidgetsBinding.instance.removeObserver(this);
     subscription?.cancel();
     ticker.dispose();
+    unawaited(musicCommands.then((_) async {
+      try {
+        await music?.dispose();
+      } on PlatformException catch (error) {
+        debugPrint('No se pudo liberar el audio: ${error.code}');
+      } on MissingPluginException {
+        // No hay un reproductor nativo que liberar.
+      }
+    }));
     super.dispose();
   }
 
@@ -258,6 +302,7 @@ class _GamePageState extends State<GamePage>
       if (game.finished) game.reset(game.size);
       game.running = true;
     });
+    syncMusic();
   }
 
   void reset() {
@@ -265,6 +310,7 @@ class _GamePageState extends State<GamePage>
     burstRemaining = 0;
     dragX = null;
     game.reset(game.size);
+    syncMusic();
   }
 
   Widget difficultyPicker() {
@@ -406,6 +452,17 @@ class _GamePageState extends State<GamePage>
               style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6)),
           actions: [
             IconButton(
+              tooltip: musicMuted ? 'Activar música' : 'Silenciar música',
+              onPressed: () {
+                setState(() => musicMuted = !musicMuted);
+                syncMusic();
+              },
+              icon: Icon(
+                musicMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                color: musicMuted ? violet : cyan,
+              ),
+            ),
+            IconButton(
               tooltip: 'Reiniciar partida',
               onPressed: () => setState(reset),
               icon: const Icon(Icons.restart_alt, color: cyan),
@@ -430,8 +487,10 @@ class _GamePageState extends State<GamePage>
                 child: LayoutBuilder(builder: (context, constraints) {
                   final size = constraints.biggest;
                   if (size != game.size) {
+                    final wasRunning = game.running;
                     burstRemaining = 0;
                     game.reset(size);
+                    if (wasRunning) syncMusic();
                   }
                   return ClipRRect(
                     borderRadius: BorderRadius.circular(19),
@@ -620,11 +679,12 @@ class GamePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    paintSpace(canvas, size);
+    final arena = arenaColorsAt(game.scrollOffset / GravityGame.pixelsPerMeter);
+    paintSpace(canvas, size, arena: arena);
     final streak = Paint()..strokeWidth = 1.6;
     for (var lane = 1; lane < 9; lane++) {
       final x = size.width * lane / 9;
-      final color = lane < 5 ? cyan : violet;
+      final color = lane < 5 ? arena.left : arena.right;
       for (double y = (lane * 17 - game.scrollOffset * .72) % 84 - 84;
           y < size.height;
           y += 84) {
@@ -635,7 +695,10 @@ class GamePainter extends CustomPainter {
         );
       }
     }
-    for (final (x, color) in [(2.0, cyan), (size.width - 2, violet)]) {
+    for (final (x, color) in [
+      (2.0, arena.left),
+      (size.width - 2, arena.right)
+    ]) {
       final top = Offset(x, 0);
       final bottom = Offset(x, size.height);
       canvas.drawLine(
@@ -659,7 +722,8 @@ class GamePainter extends CustomPainter {
         if (row.kind == ObstacleKind.spikes) {
           drawSpikes(canvas, bar);
         } else {
-          final color = row.kind == ObstacleKind.movingBar ? violet : cyan;
+          final color =
+              row.kind == ObstacleKind.movingBar ? arena.right : arena.left;
           final shape = RRect.fromRectAndRadius(bar, const Radius.circular(4));
           canvas.drawRRect(
             shape,

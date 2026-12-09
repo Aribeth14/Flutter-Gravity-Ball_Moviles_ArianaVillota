@@ -89,6 +89,7 @@ class ObstacleRow {
 /// Motor independiente del sensor y de la interfaz.
 class GravityGame {
   static const shieldDuration = 10.0;
+  static const pixelsPerMeter = 38.0;
   static const maxHorizontalSpeed = 450.0;
   static const minGap = 70.0;
 
@@ -111,7 +112,7 @@ class GravityGame {
   bool finished = false;
   double _shieldRemaining = 0;
 
-  int get score => (_depth / 38).floor();
+  int get score => (_depth / pixelsPerMeter).floor();
   int get difficultyStage => max(score ~/ 10, time ~/ 15);
   double get fallSpeed =>
       min(255, difficulty.initialSpeed + 9 * difficultyStage);

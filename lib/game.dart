@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 enum Difficulty {
   easy('Fácil', 3, 50),
+  medium('Medio', 3, 70),
   hard('Difícil', 2, 100);
 
   const Difficulty(this.label, this.startingLives, this.goal);
@@ -42,12 +43,12 @@ class GravityGame {
           s.width * .55, s.height * .60, s.width * .88, s.height * .65),
       Rect.fromLTRB(
           s.width * .20, s.height * .78, s.width * .60, s.height * .83),
-      if (difficulty == Difficulty.hard) ...[
+      if (difficulty != Difficulty.easy)
         Rect.fromLTRB(
             s.width * .53, s.height * .15, s.width * .86, s.height * .20),
+      if (difficulty == Difficulty.hard)
         Rect.fromLTRB(
             s.width * .12, s.height * .55, s.width * .39, s.height * .60),
-      ],
     ];
     relocate();
   }

@@ -85,7 +85,7 @@ class _GamePageState extends State<GamePage>
     final event = game.step(tilt, dt);
     if (event == 1) HapticFeedback.selectionClick();
     if (event == -1) {
-      HapticFeedback.heavyImpact();
+      HapticFeedback.lightImpact();
       burstRemaining = burstDuration;
     }
     if (mounted) setState(() {});
@@ -126,6 +126,33 @@ class _GamePageState extends State<GamePage>
     game.reset(game.size);
   }
 
+  Widget difficultyPicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('Nivel'),
+        DropdownButton<Difficulty>(
+          value: game.difficulty,
+          isDense: true,
+          items: [
+            for (final option in Difficulty.values)
+              DropdownMenuItem(value: option, child: Text(option.label)),
+          ],
+          onChanged: game.running || burstRemaining > 0
+              ? null
+              : (option) {
+                  if (option == null || option == game.difficulty) return;
+                  setState(() {
+                    game.difficulty = option;
+                    reset();
+                  });
+                },
+        ),
+      ],
+    );
+  }
+
   Widget roundMenu(BuildContext context) {
     final difficulty = game.difficulty;
     return ColoredBox(
@@ -162,24 +189,6 @@ class _GamePageState extends State<GamePage>
                       textAlign: TextAlign.center,
                     ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    children: [
-                      for (final option in Difficulty.values)
-                        ChoiceChip(
-                          label: Text(option.label),
-                          selected: difficulty == option,
-                          onSelected: (selected) {
-                            if (!selected || difficulty == option) return;
-                            setState(() {
-                              game.difficulty = option;
-                              reset();
-                            });
-                          },
-                        ),
-                    ],
-                  ),
                   Text(
                     '${difficulty.goal ~/ 10} cristales · ${difficulty.startingLives} vidas',
                     textAlign: TextAlign.center,
@@ -220,19 +229,17 @@ class _GamePageState extends State<GamePage>
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label),
-                    Text(value, style: Theme.of(context).textTheme.titleLarge),
-                  ],
-                ),
-              ),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(icon, color: color, size: 16),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(label)),
+                ]),
+                Text(value, style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
           ),
         ),
       );
@@ -259,6 +266,8 @@ class _GamePageState extends State<GamePage>
                 const SizedBox(width: 10),
                 stat(Icons.favorite_rounded, const Color(0xffff8194), 'Vidas',
                     '${game.lives}'),
+                const SizedBox(width: 10),
+                difficultyPicker(),
               ]),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -331,39 +340,39 @@ class GamePainter extends CustomPainter {
   GamePainter(this.game, this.burst);
 
   void drawSpikes(Canvas canvas, Rect bounds) {
-    final corners = [
-      bounds.topLeft,
-      bounds.topRight,
-      bounds.bottomRight,
-      bounds.bottomLeft,
-    ];
-    const toothDepth = 6.0;
-    final path = Path()..moveTo(bounds.left, bounds.top);
-    for (var side = 0; side < corners.length; side++) {
-      final start = corners[side];
-      final end = corners[(side + 1) % corners.length];
-      final edge = end - start;
-      if (edge.distance == 0) continue;
-      final teeth = math.max(1, (edge.distance / 14).round());
-      final inward = Offset(-edge.dy, edge.dx) /
-          edge.distance *
-          math.min(toothDepth, bounds.shortestSide / 3);
-      for (var tooth = 0; tooth < teeth; tooth++) {
-        final tip = start + edge * ((tooth + .5) / teeth);
-        final base = start + edge * ((tooth + 1) / teeth) + inward;
-        path
-          ..lineTo(tip.dx, tip.dy)
-          ..lineTo(base.dx, base.dy);
-      }
-      path.lineTo(end.dx, end.dy);
+    if (bounds.isEmpty) return;
+    final teeth = math.max(1, (bounds.width / 18).round());
+    final width = bounds.width / teeth;
+    final upperBase = bounds.center.dy - bounds.height * .10;
+    final lowerBase = bounds.center.dy + bounds.height * .10;
+    final path = Path()..moveTo(bounds.left, upperBase);
+    for (var tooth = 0; tooth < teeth; tooth++) {
+      path
+        ..lineTo(bounds.left + width * (tooth + .5), bounds.top)
+        ..lineTo(bounds.left + width * (tooth + 1), upperBase);
+    }
+    path.lineTo(bounds.right, lowerBase);
+    for (var tooth = teeth - 1; tooth >= 0; tooth--) {
+      path
+        ..lineTo(bounds.left + width * (tooth + .5), bounds.bottom)
+        ..lineTo(bounds.left + width * tooth, lowerBase);
     }
     path.close();
-    canvas.drawPath(path, Paint()..color = const Color(0xffd8516b));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xffb52f53), Color(0xff441a3b), Color(0xffb52f53)],
+        ).createShader(bounds),
+    );
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..color = const Color(0xffff9aaa),
+        ..strokeWidth = 1.5
+        ..color = const Color(0xffffb6c8),
     );
   }
 

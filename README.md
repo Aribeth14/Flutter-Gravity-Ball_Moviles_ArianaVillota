@@ -9,6 +9,7 @@ Inclina el celular para recoger cristales verdes y esquivar las púas. Ganas al 
 | Nivel | Meta | Vidas | Barreras con púas |
 |---|---:|---:|---:|
 | Fácil | 5 cristales (50 puntos) | 3 | 3 |
+| Medio | 7 cristales (70 puntos) | 3 | 4 |
 | Difícil | 10 cristales (100 puntos) | 2 | 5 |
 
 ## 📚 Contenido
@@ -96,7 +97,7 @@ flutter run
 
 Si hay varios dispositivos, utiliza `flutter run -d ID_DEL_DISPOSITIVO`.
 
-Elige **Fácil** o **Difícil**, pulsa **Jugar** e inclina suavemente el teléfono. Para el emulador, activa **Control táctil** y mantén pulsadas las flechas.
+En el selector **Nivel** junto a los marcadores, elige **Fácil**, **Medio** o **Difícil**. Pulsa **Jugar** e inclina suavemente el teléfono. Para el emulador, activa **Control táctil** y mantén pulsadas las flechas.
 
 ## Generar la APK
 

@@ -21,8 +21,21 @@ void main() {
     expect(find.text('Inclina el teléfono para mover la bola'), findsOneWidget);
     expect(find.text('0 / 50'), findsOneWidget);
 
-    await tester.tap(find.text('Difícil'));
+    await tester.tap(find.text('Fácil'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Medio').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('0 / 70'), findsOneWidget);
+    expect(find.text('7 cristales · 3 vidas'), findsOneWidget);
+
+    await tester.tap(find.text('Medio'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Difícil').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('0 / 100'), findsOneWidget);
     expect(find.text('10 cristales · 2 vidas'), findsOneWidget);
   });

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -41,6 +42,8 @@ class _GamePageState extends State<GamePage>
   StreamSubscription<AccelerometerEvent>? subscription;
   Offset tilt = Offset.zero;
   Duration? last;
+  static const burstDuration = .55;
+  double burstRemaining = 0;
   bool manual = false, sensorError = false, foreground = true;
   @override
   void initState() {
@@ -73,10 +76,18 @@ class _GamePageState extends State<GamePage>
         ? 0.0
         : ((now - last!).inMicroseconds / 1000000).clamp(0.0, .035).toDouble();
     last = now;
-    if (!foreground || !game.running) return;
+    if (!foreground) return;
+    if (burstRemaining > 0) {
+      setState(() => burstRemaining = math.max(0.0, burstRemaining - dt));
+      return;
+    }
+    if (!game.running) return;
     final event = game.step(tilt, dt);
     if (event == 1) HapticFeedback.selectionClick();
-    if (event == -1) HapticFeedback.heavyImpact();
+    if (event == -1) {
+      HapticFeedback.heavyImpact();
+      burstRemaining = burstDuration;
+    }
     if (mounted) setState(() {});
   }
 
@@ -105,9 +116,87 @@ class _GamePageState extends State<GamePage>
 
   void start() {
     setState(() {
-      if (game.lives == 0) game.reset(game.size);
+      if (game.finished) game.reset(game.size);
       game.running = true;
     });
+  }
+
+  void reset() {
+    burstRemaining = 0;
+    game.reset(game.size);
+  }
+
+  Widget roundMenu(BuildContext context) {
+    final difficulty = game.difficulty;
+    return ColoredBox(
+      color: Colors.black38,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    game.won
+                        ? '¡Victoria!'
+                        : game.finished
+                            ? '¡Balón reventado!'
+                            : 'Recoge los cristales',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  if (game.finished)
+                    Text(
+                      game.won
+                          ? 'Alcanzaste la meta de ${difficulty.goal} puntos.'
+                          : 'Te quedaste sin vidas. Puntaje final: ${game.score}.',
+                      textAlign: TextAlign.center,
+                    )
+                  else
+                    const Text(
+                      'Cada cristal vale 10 puntos. Al tocar las púas pierdes una vida. Gana al alcanzar la meta antes de quedarte sin vidas.',
+                      textAlign: TextAlign.center,
+                    ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    children: [
+                      for (final option in Difficulty.values)
+                        ChoiceChip(
+                          label: Text(option.label),
+                          selected: difficulty == option,
+                          onSelected: (selected) {
+                            if (!selected || difficulty == option) return;
+                            setState(() {
+                              game.difficulty = option;
+                              reset();
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  Text(
+                    '${difficulty.goal ~/ 10} cristales · ${difficulty.startingLives} vidas',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: start,
+                    icon: const Icon(Icons.play_arrow),
+                    label: Text(game.finished ? 'Volver a jugar' : 'Jugar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget direction(IconData icon, Offset value, String label) => Tooltip(
@@ -125,7 +214,8 @@ class _GamePageState extends State<GamePage>
         ),
       );
 
-  Widget stat(IconData icon, Color color, String label, int value) => Expanded(
+  Widget stat(IconData icon, Color color, String label, String value) =>
+      Expanded(
         child: Card(
           margin: EdgeInsets.zero,
           child: Padding(
@@ -138,8 +228,7 @@ class _GamePageState extends State<GamePage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(label),
-                    Text('$value',
-                        style: Theme.of(context).textTheme.titleLarge),
+                    Text(value, style: Theme.of(context).textTheme.titleLarge),
                   ],
                 ),
               ),
@@ -155,7 +244,7 @@ class _GamePageState extends State<GamePage>
           actions: [
             IconButton(
               tooltip: 'Reiniciar partida',
-              onPressed: () => setState(() => game.reset(game.size)),
+              onPressed: () => setState(reset),
               icon: const Icon(Icons.restart_alt),
             ),
           ],
@@ -166,10 +255,10 @@ class _GamePageState extends State<GamePage>
             child: Column(children: [
               Row(children: [
                 stat(Icons.stars_rounded, const Color(0xffffcc69), 'Puntos',
-                    game.score),
+                    '${game.score} / ${game.difficulty.goal}'),
                 const SizedBox(width: 10),
                 stat(Icons.favorite_rounded, const Color(0xffff8194), 'Vidas',
-                    game.lives),
+                    '${game.lives}'),
               ]),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -188,62 +277,23 @@ class _GamePageState extends State<GamePage>
               Expanded(
                 child: LayoutBuilder(builder: (context, constraints) {
                   final size = constraints.biggest;
-                  if (size != game.size) game.reset(size);
+                  if (size != game.size) {
+                    burstRemaining = 0;
+                    game.reset(size);
+                  }
                   return ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: Stack(fit: StackFit.expand, children: [
-                      CustomPaint(painter: GamePainter(game)),
-                      if (!game.running)
-                        ColoredBox(
-                          color: Colors.black38,
-                          child: Center(
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(16),
-                              child: Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(18),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        game.lives == 0
-                                            ? Icons.flag_rounded
-                                            : Icons.adjust_rounded,
-                                        color: const Color(0xff52e5cf),
-                                        size: 32,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        game.lives == 0
-                                            ? 'Fin de la partida'
-                                            : 'Recoge los cristales',
-                                        textAlign: TextAlign.center,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        game.lives == 0
-                                            ? 'Puntaje final: ${game.score}'
-                                            : 'Los cristales verdes valen 10 puntos. Evita las barreras rojas para conservar tus vidas.',
-                                        textAlign: TextAlign.center,
-                                      ),
-                                      const SizedBox(height: 14),
-                                      FilledButton.icon(
-                                        onPressed: start,
-                                        icon: const Icon(Icons.play_arrow),
-                                        label: Text(game.lives == 0
-                                            ? 'Volver a jugar'
-                                            : 'Jugar'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                      CustomPaint(
+                        painter: GamePainter(
+                          game,
+                          burstRemaining > 0
+                              ? 1 - burstRemaining / burstDuration
+                              : null,
                         ),
+                      ),
+                      if (!game.running && burstRemaining == 0)
+                        roundMenu(context),
                     ]),
                   );
                 }),
@@ -277,7 +327,81 @@ class _GamePageState extends State<GamePage>
 
 class GamePainter extends CustomPainter {
   final GravityGame game;
-  GamePainter(this.game);
+  final double? burst;
+  GamePainter(this.game, this.burst);
+
+  void drawSpikes(Canvas canvas, Rect bounds) {
+    final corners = [
+      bounds.topLeft,
+      bounds.topRight,
+      bounds.bottomRight,
+      bounds.bottomLeft,
+    ];
+    const toothDepth = 6.0;
+    final path = Path()..moveTo(bounds.left, bounds.top);
+    for (var side = 0; side < corners.length; side++) {
+      final start = corners[side];
+      final end = corners[(side + 1) % corners.length];
+      final edge = end - start;
+      if (edge.distance == 0) continue;
+      final teeth = math.max(1, (edge.distance / 14).round());
+      final inward = Offset(-edge.dy, edge.dx) /
+          edge.distance *
+          math.min(toothDepth, bounds.shortestSide / 3);
+      for (var tooth = 0; tooth < teeth; tooth++) {
+        final tip = start + edge * ((tooth + .5) / teeth);
+        final base = start + edge * ((tooth + 1) / teeth) + inward;
+        path
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(base.dx, base.dy);
+      }
+      path.lineTo(end.dx, end.dy);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = const Color(0xffd8516b));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0xffff9aaa),
+    );
+  }
+
+  void drawBall(Canvas canvas, Offset position) {
+    final bounds = Rect.fromCircle(center: position, radius: game.radius);
+    canvas.drawCircle(
+      position,
+      game.radius,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-.4, -.4),
+          colors: [Color(0xfffff4ce), Color(0xfff5a84f), Color(0xffad5227)],
+        ).createShader(bounds),
+    );
+  }
+
+  void drawBurst(Canvas canvas, Offset impact, double progress) {
+    if (progress < .35) {
+      final squash = progress / .35;
+      canvas.save();
+      canvas.translate(impact.dx, impact.dy);
+      canvas.scale(1 + .38 * squash, 1 - .78 * squash);
+      drawBall(canvas, Offset.zero);
+      canvas.restore();
+      return;
+    }
+
+    final spread = (progress - .35) / .65;
+    final paint = Paint()
+      ..color = const Color(0xffffbd69).withValues(alpha: 1 - spread);
+    for (var fragment = 0; fragment < 8; fragment++) {
+      final angle = fragment * math.pi / 4;
+      final direction = Offset(math.cos(angle), math.sin(angle));
+      canvas.drawCircle(
+          impact + direction * (6 + 31 * spread), 3 - 2 * spread, paint);
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
@@ -297,15 +421,8 @@ class GamePainter extends CustomPainter {
     for (double y = 0; y < size.height; y += 32) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
-    for (final r in game.obstacles) {
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(6)),
-          Paint()..color = const Color(0xffd8516b));
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(r.deflate(1), const Radius.circular(5)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = const Color(0xffff9aaa),
-      );
+    for (final obstacle in game.obstacles) {
+      drawSpikes(canvas, obstacle);
     }
     final target = game.target;
     final radius = game.targetRadius;
@@ -317,16 +434,13 @@ class GamePainter extends CustomPainter {
       ..lineTo(target.dx - radius * .75, target.dy)
       ..close();
     canvas.drawPath(crystal, Paint()..color = const Color(0xff68f5be));
-    final ballBounds = Rect.fromCircle(center: game.ball, radius: game.radius);
-    canvas.drawCircle(
-      game.ball,
-      game.radius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.4, -.4),
-          colors: [Color(0xfffff4ce), Color(0xfff5a84f), Color(0xffad5227)],
-        ).createShader(ballBounds),
-    );
+    final impact = game.impact;
+    final progress = burst;
+    if (progress != null && impact != null) {
+      drawBurst(canvas, impact, progress);
+    } else if (game.lives > 0) {
+      drawBall(canvas, game.ball);
+    }
   }
 
   @override

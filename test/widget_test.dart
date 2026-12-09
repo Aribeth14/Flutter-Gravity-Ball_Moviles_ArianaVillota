@@ -19,6 +19,12 @@ void main() {
     expect(find.text('Gravity Ball'), findsOneWidget);
     expect(find.text('Jugar'), findsOneWidget);
     expect(find.text('Inclina el teléfono para mover la bola'), findsOneWidget);
+    expect(find.text('0 / 50'), findsOneWidget);
+
+    await tester.tap(find.text('Difícil'));
+    await tester.pump();
+    expect(find.text('0 / 100'), findsOneWidget);
+    expect(find.text('10 cristales · 2 vidas'), findsOneWidget);
   });
 
   testWidgets('keeps the active game when the app loses focus',

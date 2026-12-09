@@ -4,7 +4,12 @@
 
 Proyecto didáctico de **Desarrollo de Aplicaciones Móviles**. Aprende a utilizar los sensores de un teléfono Android mediante un videojuego desarrollado con Flutter y Dart.
 
-El objetivo es controlar una bolita inclinando el celular, recoger objetivos verdes y evitar obstáculos rojos.
+Inclina el celular para recoger cristales verdes y esquivar las púas. Ganas al alcanzar la meta del nivel y pierdes al quedarte sin vidas.
+
+| Nivel | Meta | Vidas | Barreras con púas |
+|---|---:|---:|---:|
+| Fácil | 5 cristales (50 puntos) | 3 | 3 |
+| Difícil | 10 cristales (100 puntos) | 2 | 5 |
 
 ## 📚 Contenido
 
@@ -23,8 +28,8 @@ El objetivo es controlar una bolita inclinando el celular, recoger objetivos ver
 |---|---|
 | 🟠 Bolita | Se mueve según la inclinación del dispositivo |
 | 🟢 Objetivo | Otorga 10 puntos y cambia de posición |
-| 🟥 Obstáculos | Restan una vida y devuelven la bolita al centro |
-| ❤️ Vidas | Tres por partida |
+| 🟥 Púas | Restan una vida y hacen que el balón se aplaste y reviente. Si quedan vidas, reaparece en el centro. |
+| ❤️ Vidas | Dependen del nivel seleccionado |
 | Bordes | Rebote con pérdida de velocidad |
 | Vibración | Retroalimentación háptica al recoger objetivos o chocar |
 | Control manual | Flechas táctiles para probar sin sensor |
@@ -91,7 +96,7 @@ flutter run
 
 Si hay varios dispositivos, utiliza `flutter run -d ID_DEL_DISPOSITIVO`.
 
-Pulsa **Jugar / continuar**, inclina suavemente el teléfono y observa el movimiento. Para el emulador, activa **Control manual** y mantén pulsadas las flechas.
+Elige **Fácil** o **Difícil**, pulsa **Jugar** e inclina suavemente el teléfono. Para el emulador, activa **Control táctil** y mantén pulsadas las flechas.
 
 ## Generar la APK
 
